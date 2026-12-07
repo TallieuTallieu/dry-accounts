@@ -4,6 +4,7 @@ namespace Tnt\Account\Traits\User;
 
 use Oak\Dispatcher\Facade\Dispatcher;
 use Tnt\Account\Events\Activated;
+use Tnt\Account\Support\Token;
 
 /**
  * Trait providing default implementation for ActivatableInterface.
@@ -38,7 +39,7 @@ trait ActivatableTrait
      */
     public function prepActivate(bool $save = false): self
     {
-        $this->{static::getTempTokenField()} = uniqid('activate_', true);
+        $this->{static::getTempTokenField()} = Token::generate();
         $this->is_activated = false;
 
         if ($save) {

@@ -2,6 +2,8 @@
 
 namespace Tnt\Account\Traits\User;
 
+use Tnt\Account\Support\Token;
+
 /**
  * Trait providing default implementation for ResetableInterface.
  */
@@ -20,14 +22,14 @@ trait ResetableTrait
     /**
      * Set the password reset token for the user.
      *
-     * @param string|null $token The reset token to set, or null to clear, pass an empty string (default) to use uniqid
+     * @param string|null $token The reset token to set, null to clear it, or an empty string (default) to generate one
      * @return static The current instance for method chaining
      */
     public function setResetToken(?string $token = ''): self
     {
-        if (empty($token)) {
-            $token = uniqid('reset_', true);
-        }
+        // null must fall through: it clears the token.
+        $token = $token === '' ? Token::generate() : $token;
+
         $this->{static::getResetTokenField()} = $token;
         return $this;
     }
