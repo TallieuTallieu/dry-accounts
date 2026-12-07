@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1c43747bb67a304ac8e1762dae50c753",
+    "content-hash": "c9f1294cd4025661a0920eb3faf65014",
     "packages": [
         {
             "name": "dragonmantank/cron-expression",
@@ -722,16 +722,16 @@
         },
         {
             "name": "tallieutallieu/oak",
-            "version": "1.1.12",
+            "version": "1.1.15",
             "source": {
                 "type": "git",
                 "url": "https://github.com/TallieuTallieu/oak.git",
-                "reference": "54bbe35892220126a2ad6826327a124b6be39023"
+                "reference": "662b0cb133c1df152a6d254d675ffb99208665df"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/TallieuTallieu/oak/zipball/54bbe35892220126a2ad6826327a124b6be39023",
-                "reference": "54bbe35892220126a2ad6826327a124b6be39023",
+                "url": "https://api.github.com/repos/TallieuTallieu/oak/zipball/662b0cb133c1df152a6d254d675ffb99208665df",
+                "reference": "662b0cb133c1df152a6d254d675ffb99208665df",
                 "shasum": ""
             },
             "require": {
@@ -764,9 +764,9 @@
                 "library"
             ],
             "support": {
-                "source": "https://github.com/TallieuTallieu/oak/tree/1.1.12"
+                "source": "https://github.com/TallieuTallieu/oak/tree/1.1.15"
             },
-            "time": "2025-06-24T12:19:21+00:00"
+            "time": "2025-07-03T13:08:32+00:00"
         },
         {
             "name": "vlucas/phpdotenv",
