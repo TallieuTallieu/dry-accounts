@@ -4,18 +4,30 @@ namespace Tnt\Account;
 
 use Oak\Contracts\Config\RepositoryInterface;
 use Oak\Contracts\Container\ContainerInterface;
+use Oak\Dispatcher\Facade\Dispatcher;
 use Oak\Migration\MigrationManager;
 use Oak\Migration\Migrator;
 use Oak\ServiceProvider;
 use Tnt\Account\Contracts\AuthenticationInterface;
+use Tnt\Account\Contracts\TwoFactor\ChallengeStorageInterface;
+use Tnt\Account\Contracts\TwoFactor\DeviceCookieInterface;
+use Tnt\Account\Contracts\TwoFactor\DeviceRepositoryInterface;
+use Tnt\Account\Contracts\TwoFactorAuthenticationInterface;
+use Tnt\Account\Contracts\TwoFactorCodeMailerInterface;
 use Tnt\Account\Contracts\UserFactoryInterface;
 use Tnt\Account\Contracts\UserRepositoryInterface;
 use Tnt\Account\Contracts\UserStorageInterface;
 use Tnt\Account\Controller\AuthController;
+use Tnt\Account\Events\PasswordChanged;
 use Tnt\Account\Model\User;
+use Tnt\Account\Revisions\AddTwoFactorAuthentication;
 use Tnt\Account\Revisions\AlterUserTableAddRefreshToken;
 use Tnt\Account\Revisions\AlterUserTableAddTokenTimestamps;
 use Tnt\Account\Revisions\CreateUserTable;
+use Tnt\Account\TwoFactor\DeviceCookie;
+use Tnt\Account\TwoFactor\DeviceRepository;
+use Tnt\Account\TwoFactor\SessionChallengeStorage;
+use Tnt\Account\TwoFactor\TwoFactorConfig;
 use Tnt\ExternalApi\Facade\Api;
 
 class AccountServiceProvider extends ServiceProvider
@@ -35,9 +47,20 @@ class AccountServiceProvider extends ServiceProvider
                 CreateUserTable::class,
                 AlterUserTableAddRefreshToken::class,
                 AlterUserTableAddTokenTimestamps::class,
+                AddTwoFactorAuthentication::class,
             ]);
 
             $app->get(MigrationManager::class)->addMigrator($migrator);
+        }
+
+        // A new password must be confirmed with a code on every device again.
+        if ($app->get(TwoFactorConfig::class)->isEnabled()) {
+            Dispatcher::addListener(PasswordChanged::class, function (
+                PasswordChanged $event
+            ) use ($app) {
+                $app->get(TwoFactorAuthenticationInterface::class)
+                    ->forgetAllDevices($event->getUser());
+            });
         }
     }
 
@@ -70,6 +93,43 @@ class AccountServiceProvider extends ServiceProvider
 
         $app->set(AuthenticationInterface::class, $auth_class);
         $app->whenAsksGive($auth_class, 'model', $model);
+
+        $this->registerTwoFactor($app, $config);
+    }
+
+    /**
+     * @param ContainerInterface $app
+     * @param RepositoryInterface $config
+     * @return void
+     */
+    private function registerTwoFactor(
+        ContainerInterface $app,
+        RepositoryInterface $config
+    ) {
+        $twoFactorConfig = TwoFactorConfig::fromArray(
+            (array) $config->get('accounts.two_factor', [])
+        );
+
+        $app->instance(TwoFactorConfig::class, $twoFactorConfig);
+        $app->set(
+            TwoFactorCodeMailerInterface::class,
+            $twoFactorConfig->getMailer()
+        );
+        $app->set(
+            ChallengeStorageInterface::class,
+            SessionChallengeStorage::class
+        );
+        $app->set(DeviceRepositoryInterface::class, DeviceRepository::class);
+        $app->set(DeviceCookieInterface::class, function () use ($config) {
+            return new DeviceCookie(
+                (string) $config->get('cookie.path', '/'),
+                (bool) $config->get('cookie.secure', false)
+            );
+        });
+        $app->set(
+            TwoFactorAuthenticationInterface::class,
+            TwoFactorAuthentication::class
+        );
     }
 }
 

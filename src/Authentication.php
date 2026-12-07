@@ -5,6 +5,7 @@ namespace Tnt\Account;
 use dry\db\FetchException;
 use Oak\Dispatcher\Facade\Dispatcher;
 use Tnt\Account\Contracts\AuthenticationInterface;
+use Tnt\Account\Contracts\TwoFactorAuthenticationInterface;
 use Tnt\Account\Contracts\User\UserInterface;
 use Tnt\Account\Contracts\UserFactoryInterface;
 use Tnt\Account\Contracts\UserRepositoryInterface;
@@ -12,6 +13,10 @@ use Tnt\Account\Contracts\UserStorageInterface;
 use Tnt\Account\Events\Authenticated;
 use Tnt\Account\Events\Logout;
 use Tnt\Account\Events\ResetPassword;
+use Tnt\Account\Facade\TwoFactor;
+use Tnt\Account\Result\AttemptResult;
+use Tnt\Account\Result\TwoFactorResult;
+use Tnt\Account\TwoFactor\TwoFactorMailException;
 
 /**
  * Class Authentication
@@ -40,23 +45,31 @@ class Authentication implements AuthenticationInterface
     private $userFactory;
 
     /**
+     * @var TwoFactorAuthenticationInterface|null
+     */
+    private $twoFactor;
+
+    /**
      * Authentication constructor.
      *
      * @param UserStorageInterface $userStorage User storage implementation
      * @param UserRepositoryInterface $userRepository User repository for data access
      * @param UserFactoryInterface $userFactory Factory for creating users
      * @param string $model User model class name
+     * @param TwoFactorAuthenticationInterface|null $twoFactor Second login step, taken from the container when null
      */
     public function __construct(
         UserStorageInterface $userStorage,
         UserRepositoryInterface $userRepository,
         UserFactoryInterface $userFactory,
-        string $model
+        string $model,
+        ?TwoFactorAuthenticationInterface $twoFactor = null
     ) {
         $this->model = $model;
         $this->userStorage = $userStorage;
         $this->userRepository = $userRepository;
         $this->userFactory = $userFactory;
+        $this->twoFactor = $twoFactor;
     }
 
     /**
@@ -102,14 +115,23 @@ class Authentication implements AuthenticationInterface
     }
 
     /**
-     * Authenticate a user with the provided credentials.
+     * Check the credentials and log the user in, or start the second step.
+     *
+     * When two factor authentication applies to the user and this browser is
+     * not remembered, a code is mailed and the user is not logged in yet:
+     * call verifyTwoFactor() with the code to finish.
      *
      * @param string $authIdentifier User's authentication identifier
      * @param string $password User's password
-     * @return bool True if authentication was successful, false otherwise
+     * @param bool $activatedOnly Only accept activated users
+     * @return string One of the AttemptResult constants
+     * @throws TwoFactorMailException When the code could not be mailed
      */
-    public function authenticate(string $authIdentifier, string $password): bool
-    {
+    public function attempt(
+        string $authIdentifier,
+        string $password,
+        bool $activatedOnly = false
+    ): string {
         if (!$this->userStorage->isEmpty()) {
             $this->userStorage->clear();
         }
@@ -119,24 +141,109 @@ class Authentication implements AuthenticationInterface
             $password
         );
 
-        if ($user) {
-            // Dispatch the Authenticated event
-            Dispatcher::dispatch(
-                Authenticated::class,
-                new Authenticated($user)
-            );
-
-            // Store the user
-            $this->userStorage->store($user);
-
-            return true;
+        if ($user === null || ($activatedOnly && !$user->isActivated())) {
+            return AttemptResult::Failed;
         }
 
-        return false;
+        $twoFactor = $this->twoFactor();
+
+        if (
+            !$twoFactor->isRequiredFor($user) ||
+            $twoFactor->isDeviceRemembered($user)
+        ) {
+            $this->login($user);
+
+            return AttemptResult::Authenticated;
+        }
+
+        return $twoFactor->challenge($user);
+    }
+
+    /**
+     * Finish the second step with the code from the mail.
+     *
+     * @param string $code The code the user typed
+     * @param bool $remember Skip the second step on this device for accounts.two_factor.remember_days
+     * @return string One of the TwoFactorResult constants; the user is logged in on TwoFactorResult::Verified
+     */
+    public function verifyTwoFactor(string $code, bool $remember = false): string
+    {
+        $twoFactor = $this->twoFactor();
+
+        if (!$twoFactor->isPending()) {
+            return TwoFactorResult::NoChallenge;
+        }
+
+        $user = $twoFactor->getPendingUser();
+
+        if ($user === null) {
+            $twoFactor->cancel();
+
+            return TwoFactorResult::NoChallenge;
+        }
+
+        $result = $twoFactor->verify($code, $remember);
+
+        if ($result === TwoFactorResult::Verified) {
+            $this->login($user);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Mail a new code for the open challenge.
+     *
+     * @return string AttemptResult::TwoFactorRequired, AttemptResult::TwoFactorThrottled or TwoFactorResult::NoChallenge
+     * @throws TwoFactorMailException When the code could not be mailed
+     */
+    public function resendTwoFactor(): string
+    {
+        return $this->twoFactor()->resend();
+    }
+
+    /**
+     * Whether a code was mailed and the user still has to enter it.
+     *
+     * @return bool
+     */
+    public function isTwoFactorPending(): bool
+    {
+        return $this->twoFactor()->isEnabled() &&
+            $this->twoFactor()->isPending();
+    }
+
+    /**
+     * Abandon the second step.
+     *
+     * @return void
+     */
+    public function cancelTwoFactor()
+    {
+        $this->twoFactor()->cancel();
+    }
+
+    /**
+     * Authenticate a user with the provided credentials.
+     *
+     * Returns true only when the user is fully logged in. When the second
+     * step applies, a code is mailed and this returns false; use attempt()
+     * and verifyTwoFactor() to support two factor authentication.
+     *
+     * @param string $authIdentifier User's authentication identifier
+     * @param string $password User's password
+     * @return bool True if authentication was successful, false otherwise
+     */
+    public function authenticate(string $authIdentifier, string $password): bool
+    {
+        return $this->attempt($authIdentifier, $password) ===
+            AttemptResult::Authenticated;
     }
 
     /**
      * Authenticate a user with the provided credentials, but only if the user is activated.
+     *
+     * Returns true only when the user is fully logged in, see authenticate().
      *
      * @param string $authIdentifier User's authentication identifier
      * @param string $password User's password
@@ -146,27 +253,8 @@ class Authentication implements AuthenticationInterface
         string $authIdentifier,
         string $password
     ): bool {
-        if (!$this->userStorage->isEmpty()) {
-            $this->userStorage->clear();
-        }
-
-        $user = $this->userRepository->withCredentials(
-            $authIdentifier,
-            $password
-        );
-
-        if ($user && $user->isActivated()) {
-            Dispatcher::dispatch(
-                Authenticated::class,
-                new Authenticated($user)
-            );
-
-            $this->userStorage->store($user);
-
-            return true;
-        }
-
-        return false;
+        return $this->attempt($authIdentifier, $password, true) ===
+            AttemptResult::Authenticated;
     }
 
     /**
@@ -177,8 +265,20 @@ class Authentication implements AuthenticationInterface
      */
     public function logout()
     {
+        $twoFactor = $this->twoFactor();
+
+        if ($twoFactor->isEnabled()) {
+            $twoFactor->cancel();
+        }
+
         if ($this->isAuthenticated()) {
             $user = $this->userStorage->retrieve();
+
+            // Only this browser: other remembered devices stay trusted.
+            if ($twoFactor->isEnabled()) {
+                $twoFactor->forgetDevice($user);
+            }
+
             $this->userStorage->clear();
 
             // Dispatch the Logout event
@@ -231,5 +331,36 @@ class Authentication implements AuthenticationInterface
     public function getActivatedUser(string $authIdentifier): ?UserInterface
     {
         return $this->userRepository->getActivated($authIdentifier);
+    }
+
+    /**
+     * Log the user in: fire Authenticated and store the user.
+     *
+     * @param UserInterface $user
+     * @return void
+     */
+    private function login(UserInterface $user)
+    {
+        $twoFactor = $this->twoFactor();
+
+        if ($twoFactor->isEnabled()) {
+            $twoFactor->cancel();
+        }
+
+        Dispatcher::dispatch(Authenticated::class, new Authenticated($user));
+
+        $this->userStorage->store($user);
+    }
+
+    /**
+     * @return TwoFactorAuthenticationInterface
+     */
+    private function twoFactor(): TwoFactorAuthenticationInterface
+    {
+        if ($this->twoFactor === null) {
+            $this->twoFactor = TwoFactor::instance();
+        }
+
+        return $this->twoFactor;
     }
 }
