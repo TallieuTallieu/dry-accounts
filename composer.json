@@ -8,9 +8,25 @@
     "tallieutallieu/dry-external-api": "^2.0.1",
     "lindelius/php-jwt": "^0.9.1"
   },
+  "require-dev": {
+    "phpunit/phpunit": "^9.6"
+  },
   "autoload": {
     "psr-4": {
       "Tnt\\Account\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tnt\\Account\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit"
+  },
+  "config": {
+    "platform": {
+      "php": "7.4.33"
     }
   }
 }
