@@ -5,11 +5,13 @@ namespace Tnt\Account\Model;
 use dry\orm\Model;
 use dry\orm\special\Boolean;
 use Oak\Dispatcher\Facade\Dispatcher;
+use Tnt\Account\Contracts\User\TwoFactorInterface;
 use Tnt\Account\Contracts\User\UserInterface;
 use Tnt\Account\Events\Created;
 use Tnt\Account\Traits\User\AuthenticatableTrait;
 use Tnt\Account\Traits\User\ActivatableTrait;
 use Tnt\Account\Traits\User\ResetableTrait;
+use Tnt\Account\Traits\User\TwoFactorTrait;
 
 /**
  * User model class representing an account user.
@@ -19,14 +21,18 @@ use Tnt\Account\Traits\User\ResetableTrait;
  * @property string $password Hashed password
  * @property string $password_salt Password salt for hashing
  * @property string $temp_token Temporary activation token
+ * @property int|null $temp_token_created Timestamp the activation token was minted
  * @property string $reset_token Password reset token
+ * @property int|null $reset_token_created Timestamp the reset token was minted
  * @property bool $is_activated Whether the user account is activated
+ * @property int $two_factor_disabled Whether two factor authentication is switched off for this user
+ * @property int|null $two_factor_last_sent Timestamp the last two factor code was mailed
  * @property int $created Timestamp when user was created
  * @property int $updated Timestamp when user was last updated
  */
-class User extends Model implements UserInterface
+class User extends Model implements UserInterface, TwoFactorInterface
 {
-    use AuthenticatableTrait, ActivatableTrait, ResetableTrait;
+    use AuthenticatableTrait, ActivatableTrait, ResetableTrait, TwoFactorTrait;
 
     const TABLE = 'account_user';
 

@@ -3,6 +3,9 @@
 namespace Tnt\Account\Traits\User;
 
 use Oak\Config\Facade\Config;
+use Oak\Dispatcher\Facade\Dispatcher;
+use Tnt\Account\Contracts\User\UserInterface;
+use Tnt\Account\Events\PasswordChanged;
 
 /**
  * Trait providing default implementation for AuthenticatableInterface.
@@ -47,25 +50,34 @@ trait AuthenticatableTrait
      * Set the user's password using secure hashing.
      *
      * Only hashes the password if it's not already hashed to prevent double hashing.
+     * Dispatches PasswordChanged when the password of an existing user changes.
      *
      * @param string $password The new password to set
      * @return static The current instance for method chaining
      */
     public function setPassword(string $password): self
     {
+        $previous = $this->password;
         $useLegacyHash = Config::get('accounts.use_legacy_hash', false);
 
         if ($useLegacyHash) {
             $this->password_salt = \dry\util\string\random(10);
             $this->password = md5($password . $this->password_salt);
-
-            return $this;
-        }
-
-        if (!$this->isPasswordHashed($password)) {
+        } elseif (!$this->isPasswordHashed($password)) {
             $this->password = password_hash($password, PASSWORD_BCRYPT);
         } else {
             $this->password = $password;
+        }
+
+        if (
+            !empty($this->id) &&
+            $this->password !== $previous &&
+            $this instanceof UserInterface
+        ) {
+            Dispatcher::dispatch(
+                PasswordChanged::class,
+                new PasswordChanged($this)
+            );
         }
 
         return $this;
@@ -79,9 +91,8 @@ trait AuthenticatableTrait
      */
     private function isPasswordHashed(string $password): bool
     {
-        // password_hash() creates strings that start with $ and have specific patterns
-        // This is a reasonable heuristic to detect already hashed passwords
-        return strlen($password) >= 60 && strpos($password, '$') === 0;
+        // A length/prefix check would mistake a long passphrase for a hash.
+        return password_get_info($password)['algo'] !== null;
     }
 
     /**
