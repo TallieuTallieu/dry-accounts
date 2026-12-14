@@ -9,6 +9,7 @@ use Tnt\Account\Tests\Fakes\FakeUser;
 use Tnt\Account\Tests\Fakes\FakeUserRepository;
 use Tnt\Account\Tests\Fakes\FakeUserWithoutTwoFactor;
 use Tnt\Account\Tests\Fakes\InMemoryChallengeStorage;
+use Tnt\Account\Tests\Fakes\InMemoryAttemptCounter;
 use Tnt\Account\Tests\Fakes\InMemoryDeviceRepository;
 use Tnt\Account\Tests\Fakes\RecordingMailer;
 use Tnt\Account\TwoFactor\TwoFactorConfig;
@@ -31,6 +32,11 @@ class TwoFactorAuthenticationTest extends TestCase
      * @var InMemoryChallengeStorage
      */
     private $challenges;
+
+    /**
+     * @var InMemoryAttemptCounter
+     */
+    private $attempts;
 
     /**
      * @var InMemoryDeviceRepository
@@ -59,6 +65,7 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->mailer = new RecordingMailer();
         $this->challenges = new InMemoryChallengeStorage();
         $this->devices = new InMemoryDeviceRepository();
+        $this->attempts = new InMemoryAttemptCounter();
         $this->cookie = new FakeDeviceCookie();
         $this->users = new FakeUserRepository();
 
@@ -80,6 +87,7 @@ class TwoFactorAuthenticationTest extends TestCase
             $this->devices,
             $this->cookie,
             $this->users,
+            $this->attempts,
             function () {
                 return $this->now;
             }
@@ -94,7 +102,8 @@ class TwoFactorAuthenticationTest extends TestCase
             $this->challenges,
             $this->devices,
             $this->cookie,
-            $this->users
+            $this->users,
+            $this->attempts
         );
 
         $this->assertFalse($service->isEnabled());
@@ -217,6 +226,49 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->assertFalse($service->isPending());
         $this->assertSame(
             TwoFactorResult::NoChallenge,
+            $service->verify($this->mailer->lastCode())
+        );
+    }
+
+    public function test_parallel_requests_cannot_get_around_the_attempt_limit(): void
+    {
+        $service = $this->service();
+        $service->challenge($this->user);
+
+        // Parallel requests all read the session before any of them writes it
+        // back, so each sees a challenge without wrong attempts.
+        $session = $this->challenges->data;
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->challenges->data = $session;
+            $this->assertSame(
+                TwoFactorResult::Invalid,
+                $service->verify($this->wrongCode())
+            );
+        }
+
+        $this->challenges->data = $session;
+        $this->assertSame(
+            TwoFactorResult::TooManyAttempts,
+            $service->verify($this->mailer->lastCode())
+        );
+        $this->assertFalse($service->isPending());
+    }
+
+    public function test_a_new_challenge_resets_the_attempt_count(): void
+    {
+        $service = $this->service();
+        $service->challenge($this->user);
+
+        for ($i = 0; $i < 5; $i++) {
+            $service->verify($this->wrongCode());
+        }
+
+        $this->now += 60;
+        $service->challenge($this->user);
+
+        $this->assertSame(
+            TwoFactorResult::Verified,
             $service->verify($this->mailer->lastCode())
         );
     }

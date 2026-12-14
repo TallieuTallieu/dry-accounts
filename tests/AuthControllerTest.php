@@ -12,6 +12,7 @@ use Tnt\Account\Tests\Fakes\FakeUserFactory;
 use Tnt\Account\Tests\Fakes\FakeUserRepository;
 use Tnt\Account\Tests\Fakes\FakeUserStorage;
 use Tnt\Account\Tests\Fakes\InMemoryChallengeStorage;
+use Tnt\Account\Tests\Fakes\InMemoryAttemptCounter;
 use Tnt\Account\Tests\Fakes\InMemoryDeviceRepository;
 use Tnt\Account\Tests\Fakes\RecordingMailer;
 use Tnt\Account\TwoFactor\TwoFactorConfig;
@@ -70,7 +71,8 @@ class AuthControllerTest extends TestCase
             $this->challenges,
             new InMemoryDeviceRepository(),
             new FakeDeviceCookie(),
-            $this->users
+            $this->users,
+            new InMemoryAttemptCounter()
         );
 
         return new AuthController(

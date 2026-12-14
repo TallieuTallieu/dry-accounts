@@ -39,7 +39,7 @@ vendor/bin/pest      # Run the tests
 **Two factor authentication (opt in, off by default):**
 
 - `TwoFactorAuthentication` (behind `Contracts\TwoFactorAuthenticationInterface`, facade `Facade\TwoFactor`): email code challenge, verification, cooldown and remembered devices. It only manages the challenge; `Authentication::attempt()` / `verifyTwoFactor()` log the user in
-- `TwoFactor\*`: `TwoFactorConfig`, `Challenge`, `SessionChallengeStorage`, `DeviceRepository`, `DeviceCookie`, `EmailCodeMailer` (mails with `Email::send_now()`)
+- `TwoFactor\*`: `TwoFactorConfig`, `Challenge`, `SessionChallengeStorage`, `AttemptCounter` (atomic attempt limit, the session is not locked), `DeviceRepository`, `DeviceCookie`, `EmailCodeMailer` (mails with `Email::send_now()`)
 - `Result\AttemptResult` / `Result\TwoFactorResult`: string constants returned by `attempt()` and `verifyTwoFactor()`
 - `attempt()`, `verifyTwoFactor()`, `resendTwoFactor()`, `isTwoFactorPending()` and `cancelTwoFactor()` live on `Authentication` and the `Auth` facade docblock, not on `AuthenticationInterface` (a new interface method would be a major release)
 - `authenticate()` / `authenticateActivated()` delegate to `attempt()` and fail closed: false while a code is pending
@@ -83,7 +83,7 @@ Events dispatched via Oak Dispatcher: `Authenticated` (after the second step whe
 
 Run with: `php oak migration migrate -m account` (the migrator is named `account`, singular)
 
-Tables: `account_user` with fields dynamically created based on which interfaces the model implements, and `account_two_factor_device` (remembered devices, from `AddTwoFactorAuthentication`).
+Tables: `account_user` with fields dynamically created based on which interfaces the model implements, `account_two_factor_device` (remembered devices) and `account_two_factor_attempt` (code attempts per user), both from `AddTwoFactorAuthentication`.
 
 ## Tests
 

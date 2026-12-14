@@ -13,6 +13,7 @@ use Tnt\Account\Tests\Fakes\FakeUserFactory;
 use Tnt\Account\Tests\Fakes\FakeUserRepository;
 use Tnt\Account\Tests\Fakes\FakeUserStorage;
 use Tnt\Account\Tests\Fakes\InMemoryChallengeStorage;
+use Tnt\Account\Tests\Fakes\InMemoryAttemptCounter;
 use Tnt\Account\Tests\Fakes\InMemoryDeviceRepository;
 use Tnt\Account\Tests\Fakes\RecordingMailer;
 use Tnt\Account\TwoFactor\TwoFactorConfig;
@@ -42,6 +43,11 @@ class AuthenticationTest extends TestCase
     private $challenges;
 
     /**
+     * @var InMemoryAttemptCounter
+     */
+    private $attempts;
+
+    /**
      * @var InMemoryDeviceRepository
      */
     private $devices;
@@ -65,6 +71,7 @@ class AuthenticationTest extends TestCase
         $this->mailer = new RecordingMailer();
         $this->challenges = new InMemoryChallengeStorage();
         $this->devices = new InMemoryDeviceRepository();
+        $this->attempts = new InMemoryAttemptCounter();
         $this->cookie = new FakeDeviceCookie();
 
         $this->user = new FakeUser(7, 'jane@example.com');
@@ -87,7 +94,8 @@ class AuthenticationTest extends TestCase
             $this->challenges,
             $this->devices,
             $this->cookie,
-            $this->users
+            $this->users,
+            $this->attempts
         );
 
         return new Authentication(

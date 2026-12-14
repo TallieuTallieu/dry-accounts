@@ -125,9 +125,10 @@ php oak migration migrate -m account
 This adds:
 
 - `two_factor_disabled` (tinyint, default 0) and `two_factor_last_sent` (int, null) on `account_user`, only when the configured model implements `TwoFactorInterface`;
-- the table `account_two_factor_device` (id, user, token_hash, expires_at).
+- the table `account_two_factor_device` (id, user, token_hash, expires_at);
+- the table `account_two_factor_attempt` (user, attempts), which counts the codes entered for the open challenge.
 
-Run it as part of the deploy. Two factor authentication needs it; while it is off, nothing reads or writes the new columns or the table.
+Run it as part of the deploy. Two factor authentication needs it; while it is off, nothing reads or writes the new columns or the tables.
 
 ###### Login flow
 

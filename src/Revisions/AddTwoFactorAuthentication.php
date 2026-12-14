@@ -13,7 +13,8 @@ use Tnt\Dbi\TableBuilder;
 /**
  * Two factor authentication: the per user switch and cooldown columns on
  * account_user (only when the configured model implements
- * TwoFactorInterface) and the table of remembered devices.
+ * TwoFactorInterface), the table of remembered devices and the table that
+ * counts code attempts.
  */
 class AddTwoFactorAuthentication implements RevisionInterface
 {
@@ -32,7 +33,7 @@ class AddTwoFactorAuthentication implements RevisionInterface
     }
 
     /**
-     * Add the user columns and create the device table.
+     * Add the user columns and create the device and attempt tables.
      *
      * @return void
      */
@@ -77,15 +78,33 @@ class AddTwoFactorAuthentication implements RevisionInterface
                     $table->addIndex('expires_at')->identifier('expires_at');
                 })
         );
+
+        $this->run(
+            (new QueryBuilder())
+                ->table('account_two_factor_attempt')
+                ->create(function (TableBuilder $table) {
+                    $table
+                        ->addColumn('user', 'int')
+                        ->length(11)
+                        ->primaryKey(false);
+                    $table
+                        ->addColumn('attempts', 'int')
+                        ->length(11)
+                        ->default(0);
+                })
+        );
     }
 
     /**
-     * Drop the device table and the user columns.
+     * Drop the attempt and device tables and the user columns.
      *
      * @return void
      */
     public function down(): void
     {
+        $this->run(
+            (new QueryBuilder())->table('account_two_factor_attempt')->drop()
+        );
         $this->run(
             (new QueryBuilder())->table('account_two_factor_device')->drop()
         );
@@ -115,7 +134,7 @@ class AddTwoFactorAuthentication implements RevisionInterface
      */
     public function describeUp(): string
     {
-        return 'Add two factor authentication columns and account_two_factor_device table';
+        return 'Add two factor authentication columns and the account_two_factor_device and account_two_factor_attempt tables';
     }
 
     /**
@@ -123,7 +142,7 @@ class AddTwoFactorAuthentication implements RevisionInterface
      */
     public function describeDown(): string
     {
-        return 'Drop two factor authentication columns and account_two_factor_device table';
+        return 'Drop two factor authentication columns and the account_two_factor_device and account_two_factor_attempt tables';
     }
 
     /**

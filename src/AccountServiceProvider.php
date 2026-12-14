@@ -11,6 +11,7 @@ use Oak\ServiceProvider;
 use Tnt\Account\Contracts\AuthenticationInterface;
 use Tnt\Account\Contracts\TwoFactor\ChallengeStorageInterface;
 use Tnt\Account\Contracts\TwoFactor\DeviceCookieInterface;
+use Tnt\Account\Contracts\TwoFactor\AttemptCounterInterface;
 use Tnt\Account\Contracts\TwoFactor\DeviceRepositoryInterface;
 use Tnt\Account\Contracts\TwoFactorAuthenticationInterface;
 use Tnt\Account\Contracts\TwoFactorCodeMailerInterface;
@@ -25,6 +26,7 @@ use Tnt\Account\Revisions\AlterUserTableAddRefreshToken;
 use Tnt\Account\Revisions\AlterUserTableAddTokenTimestamps;
 use Tnt\Account\Revisions\CreateUserTable;
 use Tnt\Account\TwoFactor\DeviceCookie;
+use Tnt\Account\TwoFactor\AttemptCounter;
 use Tnt\Account\TwoFactor\DeviceRepository;
 use Tnt\Account\TwoFactor\SessionChallengeStorage;
 use Tnt\Account\TwoFactor\TwoFactorConfig;
@@ -128,6 +130,7 @@ class AccountServiceProvider extends ServiceProvider
             SessionChallengeStorage::class
         );
         $app->set(DeviceRepositoryInterface::class, DeviceRepository::class);
+        $app->set(AttemptCounterInterface::class, AttemptCounter::class);
         $app->set(DeviceCookieInterface::class, function () use ($config) {
             return new DeviceCookie(
                 (string) $config->get('cookie.path', '/'),

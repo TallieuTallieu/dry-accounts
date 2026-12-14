@@ -2,6 +2,7 @@
 
 namespace Tnt\Account;
 
+use Tnt\Account\Contracts\TwoFactor\AttemptCounterInterface;
 use Tnt\Account\Contracts\TwoFactor\ChallengeStorageInterface;
 use Tnt\Account\Contracts\TwoFactor\DeviceCookieInterface;
 use Tnt\Account\Contracts\TwoFactor\DeviceRepositoryInterface;
@@ -58,6 +59,11 @@ class TwoFactorAuthentication implements TwoFactorAuthenticationInterface
     private $users;
 
     /**
+     * @var AttemptCounterInterface
+     */
+    private $attempts;
+
+    /**
      * @var (callable(): int)|null
      */
     private $clock;
@@ -69,6 +75,7 @@ class TwoFactorAuthentication implements TwoFactorAuthenticationInterface
      * @param DeviceRepositoryInterface $devices
      * @param DeviceCookieInterface $deviceCookie
      * @param UserRepositoryInterface $users
+     * @param AttemptCounterInterface $attempts
      * @param (callable(): int)|null $clock Returns the current unix timestamp, time() when null
      */
     public function __construct(
@@ -78,6 +85,7 @@ class TwoFactorAuthentication implements TwoFactorAuthenticationInterface
         DeviceRepositoryInterface $devices,
         DeviceCookieInterface $deviceCookie,
         UserRepositoryInterface $users,
+        AttemptCounterInterface $attempts,
         ?callable $clock = null
     ) {
         $this->config = $config;
@@ -86,6 +94,7 @@ class TwoFactorAuthentication implements TwoFactorAuthenticationInterface
         $this->devices = $devices;
         $this->deviceCookie = $deviceCookie;
         $this->users = $users;
+        $this->attempts = $attempts;
         $this->clock = $clock;
     }
 
@@ -162,6 +171,7 @@ class TwoFactorAuthentication implements TwoFactorAuthenticationInterface
         }
 
         $this->cancel();
+        $this->attempts->reset($user->getIdentifier());
         $this->sendCode($user, $now, 0);
 
         return AttemptResult::TwoFactorRequired;
@@ -187,6 +197,19 @@ class TwoFactorAuthentication implements TwoFactorAuthenticationInterface
         }
 
         if ($challenge->getAttempts() >= $this->config->getMaxAttempts()) {
+            $this->challenges->clear();
+
+            return TwoFactorResult::TooManyAttempts;
+        }
+
+        // The session is not locked, so parallel requests all pass the check
+        // above. The atomic counter is the limit that holds.
+        if (
+            !$this->attempts->consume(
+                $challenge->getUserId(),
+                $this->config->getMaxAttempts()
+            )
+        ) {
             $this->challenges->clear();
 
             return TwoFactorResult::TooManyAttempts;
