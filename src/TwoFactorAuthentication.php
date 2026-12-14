@@ -338,9 +338,7 @@ class TwoFactorAuthentication implements TwoFactorAuthenticationInterface
         // sessions and browsers.
         $user->setTwoFactorLastSent($now);
 
-        if (method_exists($user, 'save')) {
-            $user->save();
-        }
+        $user->save();
 
         $this->challenges->put(
             new Challenge(

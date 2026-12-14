@@ -33,16 +33,6 @@ class EmailCodeMailer implements TwoFactorCodeMailerInterface
      */
     public function send(TwoFactorInterface $user, string $code): void
     {
-        // Always true on dry3, but old dry is not a dependency of the 2.x line.
-        // @phpstan-ignore function.alreadyNarrowedType
-        if (!method_exists(Email::class, 'send_now')) {
-            throw new TwoFactorMailException(
-                'Two factor authentication needs \dry\email\Email::send_now(). ' .
-                    'Update dry: on old dry that is commit 96ed8b9a of 2026-05-11 or newer, ' .
-                    'on dry3 v3.9.0-beta.38 or newer.'
-            );
-        }
-
         $address = $user->getTwoFactorEmail();
 
         if ($address === null || $address === '') {

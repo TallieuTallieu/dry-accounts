@@ -4,8 +4,6 @@ namespace Tnt\Account\Result;
 
 /**
  * Outcomes of Authentication::attempt().
- *
- * String constants rather than an enum so the class works on PHP 7.4.
  */
 final class AttemptResult
 {

@@ -45,8 +45,6 @@ vendor/bin/pest      # Run the tests
 - `authenticate()` / `authenticateActivated()` delegate to `attempt()` and fail closed: false while a code is pending
 - `SessionUserStorage::store()` rotates the Oak session id before storing the user, when the session was started and headers are not sent yet
 
-The files under `TwoFactor/`, `Result/`, `Contracts/TwoFactor*`, `Contracts/User/TwoFactorInterface.php`, `Traits/User/TwoFactorTrait.php`, `Facade/TwoFactor.php`, `Events/PasswordChanged.php` and `templates/two-factor-code.php` are shared byte for byte with the 2.x line (`old-dry`, PHP 7.4). Keep them PHP 7.4 compatible and change them on both lines together.
-
 **Traits (composable user capabilities):**
 
 - `AuthenticatableTrait` - Password hashing/verification, auth identifier field
