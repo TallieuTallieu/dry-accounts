@@ -11,11 +11,17 @@
     "firebase/php-jwt": "^7.2.0"
   },
   "require-dev": {
-    "phpstan/phpstan": "^2.2"
+    "phpstan/phpstan": "^2.2",
+    "pestphp/pest": "^5.4"
   },
   "autoload": {
     "psr-4": {
       "Tnt\\Account\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tnt\\Account\\Tests\\": "tests/"
     }
   },
   "repositories": [
@@ -23,5 +29,10 @@
       "type": "vcs",
       "url": "git@bitbucket.org:tallieu/dry3.git"
     }
-  ]
+  ],
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  }
 }
