@@ -11,12 +11,16 @@ namespace Tnt\Account\Traits\User;
 trait TwoFactorTrait
 {
     /**
-     * Override this property in a subclass to use a custom two_factor_disabled field.
+     * Use a custom two_factor_disabled field by overriding
+     * getTwoFactorDisabledField(): redeclaring this property in the model is a
+     * fatal error.
      */
     protected static string $twoFactorDisabledField = '';
 
     /**
-     * Override this property in a subclass to use a custom two_factor_last_sent field.
+     * Use a custom two_factor_last_sent field by overriding
+     * getTwoFactorLastSentField(): redeclaring this property in the model is a
+     * fatal error.
      */
     protected static string $twoFactorLastSentField = '';
 

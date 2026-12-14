@@ -14,12 +14,15 @@ use Tnt\Account\Events\PasswordChanged;
 trait AuthenticatableTrait
 {
     /**
-     * Override this property to use a custom auth identifier field.
+     * Use a custom auth identifier field by overriding
+     * getAuthIdentifierField(): redeclaring this property in the model is a
+     * fatal error.
      */
     protected static string $authIdentifierField = '';
 
     /**
-     * Override this property to use a custom password field.
+     * Use a custom password field by overriding getPasswordField(): redeclaring
+     * this property in the model is a fatal error.
      */
     protected static string $passwordField = '';
 

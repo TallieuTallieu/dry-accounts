@@ -11,12 +11,15 @@ use Tnt\Account\Support\Token;
 trait ResetableTrait
 {
     /**
-     * Override this property to use a custom reset_token field.
+     * Use a custom reset_token field by overriding getResetTokenField():
+     * redeclaring this property in the model is a fatal error.
      */
     protected static string $resetTokenName = '';
 
     /**
-     * Override this property to use a custom reset_token_created field.
+     * Use a custom reset_token_created field by overriding
+     * getResetTokenCreatedField(): redeclaring this property in the model is a
+     * fatal error.
      */
     protected static string $resetTokenCreatedField = '';
 
