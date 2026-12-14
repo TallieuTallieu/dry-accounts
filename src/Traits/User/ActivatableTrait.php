@@ -13,17 +13,21 @@ use Tnt\Account\Support\Token;
 trait ActivatableTrait
 {
     /**
-     * Override this property to use a custom is_activated field.
+     * Use a custom is_activated field by overriding getIsActivatedField():
+     * redeclaring this property in the model is a fatal error.
      */
     protected static string $isActivatedField = '';
 
     /**
-     * Override this property to use a custom temp_token field.
+     * Use a custom temp_token field by overriding getTempTokenField():
+     * redeclaring this property in the model is a fatal error.
      */
     protected static string $tempTokenField = '';
 
     /**
-     * Override this property to use a custom temp_token_created field.
+     * Use a custom temp_token_created field by overriding
+     * getTempTokenCreatedField(): redeclaring this property in the model is a
+     * fatal error.
      */
     protected static string $tempTokenCreatedField = '';
 
