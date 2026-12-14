@@ -32,11 +32,16 @@ class SessionUserStorage implements UserStorageInterface
     /**
      * Store a user identifier in the session.
      *
+     * The session id is rotated first, so an id that was known before the
+     * login (session fixation) never carries the logged in user.
+     *
      * @param UserInterface $user The user to store
      * @return void
      */
     public function store(UserInterface $user)
     {
+        $this->rotateSessionId();
+
         Session::set('user', $user->getIdentifier());
         Session::save();
     }
@@ -94,5 +99,30 @@ class SessionUserStorage implements UserStorageInterface
     {
         Session::set('user', null);
         Session::save();
+    }
+
+    /**
+     * Move the session data to a new id and destroy the old entry.
+     *
+     * Skipped when there is nothing to protect or the new id cannot reach the
+     * browser: a session that was never started (an API request), a response
+     * whose headers are already sent (the browser would keep the destroyed
+     * id and lose the login), or a session built without the identifier or
+     * cookie it needs to mint and send an id. Oak throws before it changes
+     * anything in that last case.
+     *
+     * @return void
+     */
+    private function rotateSessionId(): void
+    {
+        if (Session::getId() === null || headers_sent()) {
+            return;
+        }
+
+        try {
+            Session::regenerate();
+        } catch (\RuntimeException $exception) {
+            // Keep the current id: the login itself must not fail on this.
+        }
     }
 }

@@ -4,6 +4,9 @@ namespace Tnt\Account\Traits\User;
 
 use dry\util\Str;
 use Oak\Config\Facade\Config;
+use Oak\Dispatcher\Facade\Dispatcher;
+use Tnt\Account\Contracts\User\UserInterface;
+use Tnt\Account\Events\PasswordChanged;
 
 /**
  * Trait providing default implementation for AuthenticatableInterface.
@@ -11,12 +14,15 @@ use Oak\Config\Facade\Config;
 trait AuthenticatableTrait
 {
     /**
-     * Override this property to use a custom auth identifier field.
+     * Use a custom auth identifier field by overriding
+     * getAuthIdentifierField(): redeclaring this property in the model is a
+     * fatal error.
      */
     protected static string $authIdentifierField = '';
 
     /**
-     * Override this property to use a custom password field.
+     * Use a custom password field by overriding getPasswordField(): redeclaring
+     * this property in the model is a fatal error.
      */
     protected static string $passwordField = '';
 
@@ -37,7 +43,7 @@ trait AuthenticatableTrait
      */
     public function getPassword(): string
     {
-        return $this->password;
+        return $this->{static::getPasswordField()};
     }
 
     /**
@@ -58,25 +64,35 @@ trait AuthenticatableTrait
      * Set the user's password using secure hashing.
      *
      * Only hashes the password if it's not already hashed to prevent double hashing.
+     * Dispatches PasswordChanged when the password of an existing user changes.
      *
      * @param string $password The new password to set
      * @return static The current instance for method chaining
      */
     public function setPassword(string $password): self
     {
+        $field = static::getPasswordField();
+        $previous = $this->{$field};
         $useLegacyHash = Config::get('accounts.use_legacy_hash', false);
 
         if ($useLegacyHash) {
             $this->password_salt = Str::random(10);
-            $this->password = md5($password . $this->password_salt);
-
-            return $this;
+            $this->{$field} = md5($password . $this->password_salt);
+        } elseif (!$this->isPasswordHashed($password)) {
+            $this->{$field} = password_hash($password, PASSWORD_BCRYPT);
+        } else {
+            $this->{$field} = $password;
         }
 
-        if (!$this->isPasswordHashed($password)) {
-            $this->password = password_hash($password, PASSWORD_BCRYPT);
-        } else {
-            $this->password = $password;
+        if (
+            !empty($this->id) &&
+            $this->{$field} !== $previous &&
+            $this instanceof UserInterface
+        ) {
+            Dispatcher::dispatch(
+                PasswordChanged::class,
+                new PasswordChanged($this)
+            );
         }
 
         return $this;

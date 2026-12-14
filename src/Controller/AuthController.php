@@ -9,7 +9,9 @@ use dry\Debug;
 use Oak\Contracts\Config\RepositoryInterface;
 use Tnt\Account\Contracts\User\UserInterface;
 use Tnt\Account\Contracts\AuthenticationInterface;
+use Tnt\Account\Contracts\TwoFactorAuthenticationInterface;
 use Tnt\Account\Contracts\UserRepositoryInterface;
+use Tnt\Account\Facade\TwoFactor;
 use Tnt\ExternalApi\Exception\ApiException;
 use Tnt\ExternalApi\Http\Request;
 
@@ -36,19 +38,27 @@ class AuthController
     private string $secret;
 
     /**
+     * @var TwoFactorAuthenticationInterface|null
+     */
+    private $twoFactor;
+
+    /**
      * AuthController constructor.
      * @param UserRepositoryInterface $userRepository
      * @param AuthenticationInterface $authentication
      * @param RepositoryInterface $config
+     * @param TwoFactorAuthenticationInterface|null $twoFactor
      */
     public function __construct(
         UserRepositoryInterface $userRepository,
         AuthenticationInterface $authentication,
-        RepositoryInterface $config
+        RepositoryInterface $config,
+        ?TwoFactorAuthenticationInterface $twoFactor = null
     ) {
         $this->userRepository = $userRepository;
         $this->authentication = $authentication;
         $this->config = $config;
+        $this->twoFactor = $twoFactor;
 
         $this->secret = $config->get('accounts.jwt_secret') ?? '';
 
@@ -69,6 +79,25 @@ class AuthController
     {
         if (!$request->getHeader('USER') || !$request->getHeader('PASSWORD')) {
             throw new ApiException('auth_failed');
+        }
+
+        // There is no second step over the API. Check before authenticate(),
+        // which would mail a code nobody can use here.
+        $twoFactor = $this->twoFactor ?? TwoFactor::instance();
+
+        if ($twoFactor->isEnabled()) {
+            $user = $this->userRepository->withCredentials(
+                $request->getHeader('USER'),
+                $request->getHeader('PASSWORD')
+            );
+
+            if ($user === null) {
+                throw new ApiException('auth_failed');
+            }
+
+            if ($twoFactor->isRequiredFor($user)) {
+                throw new ApiException('two_factor_required');
+            }
         }
 
         if (
