@@ -31,4 +31,25 @@ class PasswordChangedTest extends TestCase
 
         $this->assertSame(0, $this->dispatchCount(PasswordChanged::class));
     }
+
+    public function test_a_custom_password_field_is_read_and_written(): void
+    {
+        $this->recordEvents([PasswordChanged::class]);
+        $user = new class (7, 'jane@example.com') extends FakeUser {
+            public $pass_hash;
+
+            public static function getPasswordField(): string
+            {
+                return 'pass_hash';
+            }
+        };
+        $user->pass_hash = password_hash('old', PASSWORD_BCRYPT);
+
+        $user->setPassword('new');
+
+        $this->assertNull($user->password);
+        $this->assertTrue(password_verify('new', $user->pass_hash));
+        $this->assertSame($user->pass_hash, $user->getPassword());
+        $this->assertSame(1, $this->dispatchCount(PasswordChanged::class));
+    }
 }

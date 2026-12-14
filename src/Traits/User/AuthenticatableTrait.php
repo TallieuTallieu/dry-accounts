@@ -43,7 +43,7 @@ trait AuthenticatableTrait
      */
     public function getPassword(): string
     {
-        return $this->password;
+        return $this->{static::getPasswordField()};
     }
 
     /**
@@ -71,21 +71,22 @@ trait AuthenticatableTrait
      */
     public function setPassword(string $password): self
     {
-        $previous = $this->password;
+        $field = static::getPasswordField();
+        $previous = $this->{$field};
         $useLegacyHash = Config::get('accounts.use_legacy_hash', false);
 
         if ($useLegacyHash) {
             $this->password_salt = Str::random(10);
-            $this->password = md5($password . $this->password_salt);
+            $this->{$field} = md5($password . $this->password_salt);
         } elseif (!$this->isPasswordHashed($password)) {
-            $this->password = password_hash($password, PASSWORD_BCRYPT);
+            $this->{$field} = password_hash($password, PASSWORD_BCRYPT);
         } else {
-            $this->password = $password;
+            $this->{$field} = $password;
         }
 
         if (
             !empty($this->id) &&
-            $this->password !== $previous &&
+            $this->{$field} !== $previous &&
             $this instanceof UserInterface
         ) {
             Dispatcher::dispatch(
