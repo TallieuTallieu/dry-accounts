@@ -293,6 +293,16 @@ class AuthenticationTest extends TestCase
         $this->assertNull($this->storage->user);
     }
 
+    public function test_logout_closes_an_open_challenge(): void
+    {
+        $this->auth()->attempt('jane@example.com', 'secret');
+        $this->assertTrue($this->auth()->isTwoFactorPending());
+
+        $this->auth()->logout();
+
+        $this->assertFalse($this->auth()->isTwoFactorPending());
+    }
+
     public function test_logout_without_two_factor_does_not_touch_devices(): void
     {
         $this->devices->add(7, hash('sha256', 'token'), time() + 3600);
