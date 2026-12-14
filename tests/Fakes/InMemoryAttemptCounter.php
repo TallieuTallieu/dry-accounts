@@ -18,7 +18,10 @@ class InMemoryAttemptCounter implements AttemptCounterInterface
 
     public function consume(int $userId, int $max): bool
     {
-        if (!isset($this->attempts[$userId]) || $this->attempts[$userId] >= $max) {
+        if (
+            !isset($this->attempts[$userId]) ||
+            $this->attempts[$userId] >= $max
+        ) {
             return false;
         }
 
