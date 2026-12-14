@@ -11,6 +11,7 @@ use Tnt\Account\Contracts\User\UserInterface;
 use Tnt\Account\Contracts\AuthenticationInterface;
 use Tnt\Account\Contracts\TwoFactorAuthenticationInterface;
 use Tnt\Account\Contracts\UserRepositoryInterface;
+use Tnt\Account\Facade\TwoFactor;
 use Tnt\ExternalApi\Exception\ApiException;
 use Tnt\ExternalApi\Http\Request;
 
@@ -82,13 +83,19 @@ class AuthController
 
         // There is no second step over the API. Check before authenticate(),
         // which would mail a code nobody can use here.
-        if ($this->twoFactor !== null && $this->twoFactor->isEnabled()) {
+        $twoFactor = $this->twoFactor ?? TwoFactor::instance();
+
+        if ($twoFactor->isEnabled()) {
             $user = $this->userRepository->withCredentials(
                 $request->getHeader('USER'),
                 $request->getHeader('PASSWORD')
             );
 
-            if ($user !== null && $this->twoFactor->isRequiredFor($user)) {
+            if ($user === null) {
+                throw new ApiException('auth_failed');
+            }
+
+            if ($twoFactor->isRequiredFor($user)) {
                 throw new ApiException('two_factor_required');
             }
         }
