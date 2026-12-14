@@ -8,12 +8,14 @@ use Oak\Migration\MigrationManager;
 use Oak\Migration\Migrator;
 use Oak\ServiceProvider;
 use Tnt\Account\Contracts\AuthenticationInterface;
+use Tnt\Account\Contracts\AuthorizationInterface;
 use Tnt\Account\Contracts\UserFactoryInterface;
 use Tnt\Account\Contracts\UserRepositoryInterface;
 use Tnt\Account\Contracts\UserStorageInterface;
 use Tnt\Account\Controller\AuthController;
 use Tnt\Account\Model\User;
 use Tnt\Account\Revisions\AlterUserTableAddRefreshToken;
+use Tnt\Account\Revisions\AlterUserTableAddRole;
 use Tnt\Account\Revisions\AlterUserTableAddTokenTimestamps;
 use Tnt\Account\Revisions\CreateUserTable;
 use Tnt\ExternalApi\Facade\Api;
@@ -35,6 +37,7 @@ class AccountServiceProvider extends ServiceProvider
                 CreateUserTable::class,
                 AlterUserTableAddRefreshToken::class,
                 AlterUserTableAddTokenTimestamps::class,
+                AlterUserTableAddRole::class,
             ]);
 
             $app->get(MigrationManager::class)->addMigrator($migrator);
@@ -75,5 +78,6 @@ class AccountServiceProvider extends ServiceProvider
         );
 
         $app->set(AuthenticationInterface::class, $auth_class);
+        $app->set(AuthorizationInterface::class, Authorization::class);
     }
 }
