@@ -41,7 +41,7 @@ trait RequiresAbility
     /**
      * Refuse a request: redirect, 403 or 404, the project's call.
      *
-     * @param UserInterface|null $user The activated user, or null when none is signed in
+     * @param UserInterface|null $user The activated user, or null when none is signed in or the account is deactivated
      * @param AbilityInterface $ability The ability the user lacks
      * @return never
      */
