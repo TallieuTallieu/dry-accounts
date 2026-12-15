@@ -185,7 +185,25 @@ A user gets the second step when all of these hold:
 
 1. `two_factor.enabled` is true;
 2. the user model implements `Tnt\Account\Contracts\User\TwoFactorInterface` (the package `Model\User` does, so models that extend it do too);
-3. that user's `two_factor_disabled` column is 0.
+3. that user's `two_factor_disabled` column is 0;
+4. the user's role, when its enum implements `Tnt\Account\Contracts\Authorization\TwoFactorRoleInterface`, returns true from `requiresTwoFactor()`.
+
+The fourth rule only switches the second step off: a user without a role, or with a role enum that does not implement the interface, keeps the first three. To spare customers the code while staff get it:
+
+```php
+enum Role: string implements TwoFactorRoleInterface
+{
+    case Customer = 'customer';
+    case Admin = 'admin';
+
+    // abilities() as usual
+
+    public function requiresTwoFactor(): bool
+    {
+        return $this !== self::Customer;
+    }
+}
+```
 
 A custom model opts in with the interface and the trait. `TwoFactorInterface` is not part of `UserInterface`, so a model without it keeps working and never gets the second step:
 

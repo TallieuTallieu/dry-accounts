@@ -16,7 +16,15 @@ use Tnt\Account\Tests\Fakes\FakeUser;
 use Tnt\Account\Tests\Fakes\FakeUserFactory;
 use Tnt\Account\Tests\Fakes\FakeUserRepository;
 use Tnt\Account\Tests\Fakes\FakeUserStorage;
+use Tnt\Account\Tests\Fakes\FakeDeviceCookie;
+use Tnt\Account\Tests\Fakes\InMemoryAttemptCounter;
+use Tnt\Account\Tests\Fakes\InMemoryChallengeStorage;
+use Tnt\Account\Tests\Fakes\InMemoryDeviceRepository;
+use Tnt\Account\Tests\Fakes\RecordingMailer;
+use Tnt\Account\Result\AttemptResult;
 use Tnt\Account\Twig\AccountExtension;
+use Tnt\Account\TwoFactor\TwoFactorConfig;
+use Tnt\Account\TwoFactorAuthentication;
 
 class RolesTest extends TestCase
 {
@@ -165,6 +173,78 @@ class RolesTest extends TestCase
     public function test_twig_can_is_false_for_a_visitor(): void
     {
         $this->assertFalse((new AccountExtension())->can('orders.place'));
+    }
+
+    public function test_a_role_can_switch_two_factor_off(): void
+    {
+        $twoFactor = $this->twoFactor(true);
+
+        $this->assertTrue(
+            $twoFactor->isRequiredFor($this->signIn(FakeRole::Admin))
+        );
+        $this->assertFalse(
+            $twoFactor->isRequiredFor($this->signIn(FakeRole::Cashier))
+        );
+    }
+
+    public function test_without_a_role_two_factor_keeps_its_usual_rules(): void
+    {
+        $this->assertTrue(
+            $this->twoFactor(true)->isRequiredFor($this->signIn(null))
+        );
+    }
+
+    public function test_a_role_never_turns_two_factor_on(): void
+    {
+        $admin = $this->signIn(FakeRole::Admin);
+
+        $this->assertFalse($this->twoFactor(false)->isRequiredFor($admin));
+
+        $admin->setTwoFactorDisabled(true);
+        $this->assertFalse($this->twoFactor(true)->isRequiredFor($admin));
+    }
+
+    public function test_attempt_logs_a_role_without_two_factor_in_directly(): void
+    {
+        $cashier = new FakeRoleUser(8, 'cashier@example.com');
+        $cashier->setRole(FakeRole::Cashier);
+        $users = new FakeUserRepository();
+        $users->add($cashier, 'secret');
+        $mailer = new RecordingMailer();
+        $auth = new Authentication(
+            $this->storage,
+            $users,
+            new FakeUserFactory(),
+            new TwoFactorAuthentication(
+                TwoFactorConfig::fromArray(['enabled' => true]),
+                $mailer,
+                new InMemoryChallengeStorage(),
+                new InMemoryDeviceRepository(),
+                new FakeDeviceCookie(),
+                $users,
+                new InMemoryAttemptCounter()
+            )
+        );
+
+        $this->assertSame(
+            AttemptResult::Authenticated,
+            $auth->attempt('cashier@example.com', 'secret')
+        );
+        $this->assertSame($cashier, $this->storage->user);
+        $this->assertSame([], $mailer->sent);
+    }
+
+    private function twoFactor(bool $enabled): TwoFactorAuthentication
+    {
+        return new TwoFactorAuthentication(
+            TwoFactorConfig::fromArray(['enabled' => $enabled]),
+            new RecordingMailer(),
+            new InMemoryChallengeStorage(),
+            new InMemoryDeviceRepository(),
+            new FakeDeviceCookie(),
+            new FakeUserRepository(),
+            new InMemoryAttemptCounter()
+        );
     }
 
     private function deniedBy(FakeAbility $ability): FakeDenied

@@ -30,6 +30,7 @@ vendor/bin/pest      # Run the tests
 **Authorization (roles and abilities):**
 
 - `RoleInterface` / `AbilityInterface` - A project's string-backed enums; `RoleInterface::abilities()` is the one map. Roles live in code, only the assignment is stored
+- `TwoFactorRoleInterface` - Optional on the role enum: `requiresTwoFactor()` false switches the second step off for that role; without it (or without a role) the usual two factor rules apply
 - `HasRoleInterface` + `HasRoleTrait` - Opt-in on the model (not part of `UserInterface`): `getRole()`, `setRole()`, `abilities()`, `can()` (role only), `getRoleField()` (default `role`)
 - `Authorization` / `Gate` (Facade) - `Gate::can($ability)`: signed in, activated, and the role grants it. `AuthenticationInterface` has no `can()`
 - `Traits\RequiresAbility` - Controller guard: `requireAbility()` returns the user or calls the project's abstract `denyAbility(?UserInterface, AbilityInterface): never`, with null for a visitor or a deactivated account

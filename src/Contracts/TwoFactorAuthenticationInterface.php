@@ -22,8 +22,9 @@ interface TwoFactorAuthenticationInterface
 
     /**
      * Whether this user has to pass the second step: enabled in the
-     * configuration, the model implements TwoFactorInterface and two factor
-     * authentication is not switched off for the user.
+     * configuration, the model implements TwoFactorInterface, two factor
+     * authentication is not switched off for the user, and the user's role
+     * (when it implements TwoFactorRoleInterface) requires it.
      *
      * @param UserInterface $user
      * @return bool

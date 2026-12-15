@@ -2,9 +2,9 @@
 
 namespace Tnt\Account\Tests\Fakes;
 
-use Tnt\Account\Contracts\Authorization\RoleInterface;
+use Tnt\Account\Contracts\Authorization\TwoFactorRoleInterface;
 
-enum FakeRole: string implements RoleInterface
+enum FakeRole: string implements TwoFactorRoleInterface
 {
     case Cashier = 'cashier';
     case Admin = 'admin';
@@ -18,5 +18,10 @@ enum FakeRole: string implements RoleInterface
             self::Cashier => [FakeAbility::OrdersPlace],
             self::Admin => FakeAbility::cases(),
         };
+    }
+
+    public function requiresTwoFactor(): bool
+    {
+        return $this !== self::Cashier;
     }
 }
