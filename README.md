@@ -161,21 +161,19 @@ return [
 
     'two_factor' => [
         'enabled' => true,
+        'mailer' => \app\mail\TwoFactorCodeMailer::class,
     ],
 ];
 ```
 
-| Key           | Default                               | Meaning                                                              |
-| ------------- | ------------------------------------- | -------------------------------------------------------------------- |
-| enabled       | false                                 | Turn two factor authentication on                                    |
-| code_ttl      | 600                                   | Seconds a code stays valid                                           |
-| max_attempts  | 5                                     | Wrong codes before the challenge ends                                |
-| cooldown      | 60                                    | Minimum seconds between two code mails for one user                  |
-| remember_days | 30                                    | Days a remembered device skips the code, 0 turns remember device off |
-| channel       | account-2fa-code                      | dry email channel (hid) for the code mail                            |
-| mailer        | Tnt\Account\TwoFactor\EmailCodeMailer | Class implementing `TwoFactorCodeMailerInterface`                    |
-| template      | null                                  | dry template for the mail body, relative to `app/templates`          |
-| subject       | Your verification code: {code}        | Mail subject, `{code}` is replaced by the code                       |
+| Key           | Default                     | Meaning                                                                                     |
+| ------------- | --------------------------- | ------------------------------------------------------------------------------------------- |
+| enabled       | false                       | Turn two factor authentication on                                                           |
+| mailer        | none, required when enabled | Your class implementing `TwoFactorCodeMailerInterface`, see [The code mail](#the-code-mail) |
+| code_ttl      | 600                         | Seconds a code stays valid                                                                  |
+| max_attempts  | 5                           | Wrong codes before the challenge ends                                                       |
+| cooldown      | 60                          | Minimum seconds between two code mails for one user                                         |
+| remember_days | 30                          | Days a remembered device skips the code, 0 turns remember device off                        |
 
 The remember device cookie uses the Oak `cookie.path` (default `/`) and gets the Secure flag on https or when `cookie.secure` is true.
 
@@ -360,21 +358,56 @@ In code, use `$user->setTwoFactorDisabled(true)` and `$user->isTwoFactorDisabled
 
 ###### The code mail
 
-The default mailer sends through dry's email module with `Email::send_now()`, on the channel from `two_factor.channel`. dry3 dispatches it with the transport from `app/configuration/swift_transport.inc.php`, like every other mail. The channel is created on first use with the same placeholder values the dry admin uses for its own code mail (sender "Drie CMS", no-reply@tnt.be). **Edit the channel in the admin to set your own sender.** The mail goes through the regular dispatcher, so the channel recipients and the BCC it adds outside development get a copy like with every other mail. A code only works in the browser session that asked for it.
+The package sends no mail itself, just like password reset and activation, which only dispatch events. Your project supplies the mailer, so the code mail goes out through the project's usual templates and transport. Set its class in `two_factor.mailer`. While two factor authentication is enabled and no mailer is set, building the two factor service throws a `LogicException`. With two factor off, no mailer is needed.
 
-The code is in the subject. The mailer also sets a `One-Time-Code` header, but dry3's dispatcher only sends custom headers for grouped mails, so on dry 4.4 the header does not reach the inbox. Browsers and mail clients still find the code in the subject.
-
-The package ships a plain default body. To use your own, point `two_factor.template` to a dry template in `app/templates`, the same kind of template you pass to `Mail::template()`. It receives `$code`, `$user`, `$email` and `$ttl_minutes`:
+The mailer implements `Tnt\Account\Contracts\TwoFactorCodeMailerInterface` and throws `Tnt\Account\TwoFactor\TwoFactorMailException` when the mail cannot be sent. No challenge opens then, and `attempt()` or `resendTwoFactor()` throws it on. Other exceptions from the mailer are wrapped in a `TwoFactorMailException`.
 
 ```php
-'two_factor' => [
-    'enabled' => true,
-    'template' => 'emails/two-factor-code.tpl',
-    'subject' => 'Je verificatiecode: {code}',
-],
+<?php
+
+namespace app\mail;
+
+use Tnt\Account\Contracts\TwoFactorCodeMailerInterface;
+use Tnt\Account\Contracts\User\TwoFactorInterface;
+use Tnt\Account\TwoFactor\TwoFactorMailException;
+
+class TwoFactorCodeMailer implements TwoFactorCodeMailerInterface
+{
+    public function send(TwoFactorInterface $user, string $code): void
+    {
+        $address = $user->getTwoFactorEmail();
+
+        if ($address === null || $address === '') {
+            throw new TwoFactorMailException('No address for the code mail.');
+        }
+
+        // Some transports (SES) print output while sending.
+        ob_start();
+
+        try {
+            // Your project's own mail code, to $address only.
+            $sent = \app\util\Mail::sendTo(
+                $address,
+                "Your verification code: $code",
+                'emails/two-factor-code.twig',
+                ['code' => $code]
+            );
+        } finally {
+            ob_end_clean();
+        }
+
+        if (!$sent) {
+            throw new TwoFactorMailException('The code mail was not sent.');
+        }
+    }
+}
 ```
 
-For full control, implement `Tnt\Account\Contracts\TwoFactorCodeMailerInterface` and set its class in `two_factor.mailer`. The whole service can be replaced by binding your own `Tnt\Account\Contracts\TwoFactorAuthenticationInterface` in the container.
+- **Mail the code to `getTwoFactorEmail()` only.** Never copy it to channel recipients or a BCC: whoever receives it can log in. dry's `Email::send_now()` does both: it sends a copy to every channel recipient and, outside development, a BCC to junk@tnt.be.
+- **Print nothing.** The login request still has to send its redirect, the new session id and the remember device cookie. Output before the headers breaks all three. Buffer the send, as above, because some transports (such as dry's SES transport) print progress lines.
+- A code only works in the browser session that asked for it.
+
+The whole service can be replaced by binding your own `Tnt\Account\Contracts\TwoFactorAuthenticationInterface` in the container.
 
 ###### JWT API
 

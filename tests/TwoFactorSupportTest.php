@@ -2,11 +2,12 @@
 
 namespace Tnt\Account\Tests;
 
+use Tnt\Account\AccountServiceProvider;
+use Tnt\Account\Contracts\TwoFactorCodeMailerInterface;
 use Tnt\Account\Tests\Fakes\FakeUser;
+use Tnt\Account\Tests\Fakes\RecordingMailer;
 use Tnt\Account\TwoFactor\Challenge;
-use Tnt\Account\TwoFactor\EmailCodeMailer;
 use Tnt\Account\TwoFactor\TwoFactorConfig;
-use Tnt\Account\TwoFactor\TwoFactorMailException;
 
 class TwoFactorSupportTest extends TestCase
 {
@@ -73,12 +74,44 @@ class TwoFactorSupportTest extends TestCase
         $this->assertSame(60, $config->getCooldown());
         $this->assertSame(30, $config->getRememberDays());
         $this->assertTrue($config->isRememberDeviceEnabled());
-        $this->assertSame('account-2fa-code', $config->getChannel());
-        $this->assertSame(EmailCodeMailer::class, $config->getMailer());
-        $this->assertNull($config->getTemplate());
-        $this->assertSame(
-            'Your verification code: 123456',
-            $config->getSubject('123456')
+    }
+
+    public function test_the_mailer_has_no_default(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'Set accounts.two_factor.mailer to a class implementing ' .
+                TwoFactorCodeMailerInterface::class
+        );
+
+        TwoFactorConfig::fromArray(['enabled' => true])->getMailer();
+    }
+
+    public function test_the_provider_needs_no_mailer_while_two_factor_is_off(): void
+    {
+        $this->setAccountsConfig(['two_factor' => ['enabled' => false]]);
+
+        (new AccountServiceProvider())->register($this->container);
+
+        $this->assertFalse(
+            $this->container->get(TwoFactorConfig::class)->isEnabled()
+        );
+    }
+
+    public function test_the_provider_resolves_the_project_mailer(): void
+    {
+        $this->setAccountsConfig([
+            'two_factor' => [
+                'enabled' => true,
+                'mailer' => RecordingMailer::class,
+            ],
+        ]);
+
+        (new AccountServiceProvider())->register($this->container);
+
+        $this->assertInstanceOf(
+            RecordingMailer::class,
+            $this->container->get(TwoFactorCodeMailerInterface::class)
         );
     }
 
@@ -90,9 +123,7 @@ class TwoFactorSupportTest extends TestCase
             'max_attempts' => 3,
             'cooldown' => 120,
             'remember_days' => 0,
-            'channel' => 'auth-code',
-            'template' => 'emails/two-factor.tpl',
-            'subject' => 'Je code: {code}',
+            'mailer' => RecordingMailer::class,
         ]);
 
         $this->assertTrue($config->isEnabled());
@@ -100,9 +131,7 @@ class TwoFactorSupportTest extends TestCase
         $this->assertSame(3, $config->getMaxAttempts());
         $this->assertSame(120, $config->getCooldown());
         $this->assertFalse($config->isRememberDeviceEnabled());
-        $this->assertSame('auth-code', $config->getChannel());
-        $this->assertSame('emails/two-factor.tpl', $config->getTemplate());
-        $this->assertSame('Je code: 654321', $config->getSubject('654321'));
+        $this->assertSame(RecordingMailer::class, $config->getMailer());
     }
 
     public function test_an_incomplete_challenge_in_the_session_is_ignored(): void
@@ -123,38 +152,5 @@ class TwoFactorSupportTest extends TestCase
                 'attempts' => 0,
             ])
         );
-    }
-
-    public function test_the_mailer_refuses_a_user_without_an_address(): void
-    {
-        // dry3 always has send_now(), so the address check is the first one
-        // that can fail. It runs before any channel or database access.
-        $mailer = new EmailCodeMailer(TwoFactorConfig::fromArray([]));
-
-        $this->expectException(TwoFactorMailException::class);
-        $this->expectExceptionMessage('no address');
-
-        $mailer->send(new FakeUser(1, ''), '123456');
-    }
-
-    public function test_the_default_template_shows_the_code_and_lifetime(): void
-    {
-        $render = static function (array $variables): string {
-            extract($variables);
-            ob_start();
-            include __DIR__ . '/../templates/two-factor-code.php';
-
-            return (string) ob_get_clean();
-        };
-
-        $html = $render([
-            'code' => '042917',
-            'ttl_minutes' => 10,
-            'user' => null,
-            'email' => 'jane@example.com',
-        ]);
-
-        $this->assertStringContainsString('042917', $html);
-        $this->assertStringContainsString('valid for 10 minutes', $html);
     }
 }
