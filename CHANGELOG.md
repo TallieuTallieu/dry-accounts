@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org). New entries are generated from
 commit messages by [dry-ci](https://github.com/TallieuTallieu/dry-ci); past
 entries may be edited by hand.
 
+## 5.2.0 - 2026-12-15
+
+### Features
+
+- **accounts:** Roles and abilities for accounts
+
 ## 5.1.0 - 2026-12-14
 
 ### Features
