@@ -2,6 +2,7 @@ parameters:
     level: 6
     paths:
         - src
+        - phpstan
     
     # Strict rules for maximum type safety
     checkMissingCallableSignature: true

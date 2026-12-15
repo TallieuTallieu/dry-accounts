@@ -2,12 +2,14 @@
 
 namespace Tnt\Account;
 
+use Tnt\Account\Contracts\Authorization\TwoFactorRoleInterface;
 use Tnt\Account\Contracts\TwoFactor\AttemptCounterInterface;
 use Tnt\Account\Contracts\TwoFactor\ChallengeStorageInterface;
 use Tnt\Account\Contracts\TwoFactor\DeviceCookieInterface;
 use Tnt\Account\Contracts\TwoFactor\DeviceRepositoryInterface;
 use Tnt\Account\Contracts\TwoFactorAuthenticationInterface;
 use Tnt\Account\Contracts\TwoFactorCodeMailerInterface;
+use Tnt\Account\Contracts\User\HasRoleInterface;
 use Tnt\Account\Contracts\User\TwoFactorInterface;
 use Tnt\Account\Contracts\User\UserInterface;
 use Tnt\Account\Contracts\UserRepositoryInterface;
@@ -111,9 +113,18 @@ class TwoFactorAuthentication implements TwoFactorAuthenticationInterface
      */
     public function isRequiredFor(UserInterface $user): bool
     {
-        return $this->config->isEnabled() &&
-            $user instanceof TwoFactorInterface &&
-            !$user->isTwoFactorDisabled();
+        if (
+            !$this->config->isEnabled() ||
+            !$user instanceof TwoFactorInterface ||
+            $user->isTwoFactorDisabled()
+        ) {
+            return false;
+        }
+
+        $role = $user instanceof HasRoleInterface ? $user->getRole() : null;
+
+        return !$role instanceof TwoFactorRoleInterface ||
+            $role->requiresTwoFactor();
     }
 
     /**

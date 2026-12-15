@@ -27,6 +27,15 @@ vendor/bin/pest      # Run the tests
 - `AuthController` - REST API controller for JWT-based authentication (authenticate, authorize, refresh-token endpoints)
 - `Auth` (Facade) - Static facade for accessing authentication methods
 
+**Authorization (roles and abilities):**
+
+- `RoleInterface` / `AbilityInterface` - A project's string-backed enums; `RoleInterface::abilities()` is the one map. Roles live in code, only the assignment is stored
+- `TwoFactorRoleInterface` - Optional on the role enum: `requiresTwoFactor()` false switches the second step off for that role; without it (or without a role) the usual two factor rules apply
+- `HasRoleInterface` + `HasRoleTrait` - Opt-in on the model (not part of `UserInterface`): `getRole()`, `setRole()`, `abilities()`, `can()` (role only), `getRoleField()` (default `role`)
+- `Authorization` / `Gate` (Facade) - `Gate::can($ability)`: signed in, activated, and the role grants it. `AuthenticationInterface` has no `can()`
+- `Traits\RequiresAbility` - Controller guard: `requireAbility()` returns the user or calls the project's abstract `denyAbility(?UserInterface, AbilityInterface): never`, with null for a visitor or a deactivated account
+- `Twig\AccountExtension` - `can(ability)` taking a case or its string value; projects add it to their own Twig environments
+
 **User System:**
 
 - `UserInterface` - Combines `AuthenticatableInterface`, `ActivatableInterface`, `ResetableInterface`, and `RefreshableInterface`
@@ -70,6 +79,7 @@ Custom column names are set by overriding the static `get*Field()` getters. The 
 - `accounts.reset_token_ttl` - Reset token lifetime in seconds (default: 3600)
 - `accounts.activation_token_ttl` - Activation token lifetime in seconds (default: 604800)
 - `accounts.jwt_secret` - JWT signing secret, minimum 32 bytes
+- `accounts.roles` - The project's role enum (`class-string<RoleInterface>`), required with `HasRoleTrait`
 - `accounts.token_expiry_time` / `accounts.refresh_token_expiry_time` - JWT lifetimes in seconds (defaults: 3600 / 7200)
 - `accounts.two_factor`: two factor authentication, read by `TwoFactorConfig`: `enabled` (false), `code_ttl` (600), `max_attempts` (5), `cooldown` (60), `remember_days` (30, 0 turns remember device off), `channel` (`account-2fa-code`), `mailer` (`TwoFactor\EmailCodeMailer`), `template` (null) and `subject` (`Your verification code: {code}`)
 
@@ -83,7 +93,7 @@ Events dispatched via Oak Dispatcher: `Authenticated` (after the second step whe
 
 Run with: `php oak migration migrate -m account` (the migrator is named `account`, singular)
 
-Tables: `account_user` with fields dynamically created based on which interfaces the model implements, `account_two_factor_device` (remembered devices) and `account_two_factor_attempt` (code attempts per user), both from `AddTwoFactorAuthentication`.
+Tables: `account_user` with fields dynamically created based on which interfaces the model implements, `account_two_factor_device` (remembered devices) and `account_two_factor_attempt` (code attempts per user), both from `AddTwoFactorAuthentication`. Revision v5 (`AlterUserTableAddRole`, after v4 `AddTwoFactorAuthentication`) always adds a nullable `role` varchar(32); `down()` drops it.
 
 ## Tests
 

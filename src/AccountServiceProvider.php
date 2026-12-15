@@ -9,6 +9,7 @@ use Oak\Migration\MigrationManager;
 use Oak\Migration\Migrator;
 use Oak\ServiceProvider;
 use Tnt\Account\Contracts\AuthenticationInterface;
+use Tnt\Account\Contracts\AuthorizationInterface;
 use Tnt\Account\Contracts\TwoFactor\ChallengeStorageInterface;
 use Tnt\Account\Contracts\TwoFactor\DeviceCookieInterface;
 use Tnt\Account\Contracts\TwoFactor\AttemptCounterInterface;
@@ -23,6 +24,7 @@ use Tnt\Account\Events\PasswordChanged;
 use Tnt\Account\Model\User;
 use Tnt\Account\Revisions\AddTwoFactorAuthentication;
 use Tnt\Account\Revisions\AlterUserTableAddRefreshToken;
+use Tnt\Account\Revisions\AlterUserTableAddRole;
 use Tnt\Account\Revisions\AlterUserTableAddTokenTimestamps;
 use Tnt\Account\Revisions\CreateUserTable;
 use Tnt\Account\TwoFactor\DeviceCookie;
@@ -50,6 +52,7 @@ class AccountServiceProvider extends ServiceProvider
                 AlterUserTableAddRefreshToken::class,
                 AlterUserTableAddTokenTimestamps::class,
                 AddTwoFactorAuthentication::class,
+                AlterUserTableAddRole::class,
             ]);
 
             $app->get(MigrationManager::class)->addMigrator($migrator);
@@ -101,6 +104,7 @@ class AccountServiceProvider extends ServiceProvider
         );
 
         $app->set(AuthenticationInterface::class, $auth_class);
+        $app->set(AuthorizationInterface::class, Authorization::class);
 
         $this->registerTwoFactor($app, $config);
     }

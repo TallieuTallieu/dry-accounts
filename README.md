@@ -14,20 +14,21 @@ php oak migration migrate -m account
 
 All keys live under `accounts.`.
 
-| Name                      | Type                    | Default                |
-| ------------------------- | ----------------------- | ---------------------- |
-| model                     | dry\orm\Model           | Tnt\Account\Model\User |
-| storage                   | UserStorageInterface    | SessionUserStorage     |
-| factory                   | UserFactoryInterface    | UserFactory            |
-| repository                | UserRepositoryInterface | UserRepository         |
-| auth_class                | AuthenticationInterface | Authentication         |
-| use_legacy_hash           | bool                    | false                  |
-| reset_token_ttl           | int (seconds)           | 3600 (1 hour)          |
-| activation_token_ttl      | int (seconds)           | 604800 (7 days)        |
-| jwt_secret                | string (min. 32 bytes)  | —                      |
-| token_expiry_time         | int (seconds)           | 3600                   |
-| refresh_token_expiry_time | int (seconds)           | 7200                   |
-| two_factor                | array                   | see below              |
+| Name                      | Type                          | Default                |
+| ------------------------- | ----------------------------- | ---------------------- |
+| model                     | dry\orm\Model                 | Tnt\Account\Model\User |
+| storage                   | UserStorageInterface          | SessionUserStorage     |
+| factory                   | UserFactoryInterface          | UserFactory            |
+| repository                | UserRepositoryInterface       | UserRepository         |
+| auth_class                | AuthenticationInterface       | Authentication         |
+| use_legacy_hash           | bool                          | false                  |
+| reset_token_ttl           | int (seconds)                 | 3600 (1 hour)          |
+| activation_token_ttl      | int (seconds)                 | 604800 (7 days)        |
+| jwt_secret                | string (min. 32 bytes)        | —                      |
+| token_expiry_time         | int (seconds)                 | 3600                   |
+| refresh_token_expiry_time | int (seconds)                 | 7200                   |
+| roles                     | `class-string<RoleInterface>` | —                      |
+| two_factor                | array                         | see below              |
 
 ##### Reset and activation tokens
 
@@ -47,6 +48,94 @@ $userRepository->withValidTempToken($token);
 
 Tokens minted before these columns existed have no recorded age and are treated
 as expired, so outstanding links from before the migration stop working.
+
+##### Roles and abilities
+
+Roles and abilities live in code; only an account's one role is stored. Check
+an ability, never the role.
+
+Declare both as string-backed enums. The role enum maps each role to its
+abilities:
+
+```php
+enum Ability: string implements AbilityInterface
+{
+    case OrdersPlace = 'orders.place';
+}
+
+enum Role: string implements RoleInterface
+{
+    case Cashier = 'cashier';
+
+    public function abilities(): array
+    {
+        return match ($this) {
+            self::Cashier => [Ability::OrdersPlace],
+        };
+    }
+}
+```
+
+Name the role enum in `accounts.roles` and opt the model in. Narrow
+`getRole()` for PHPStan with `@method`:
+
+```php
+/**
+ * @method Role|null getRole()
+ */
+class AccountUser extends User implements HasRoleInterface
+{
+    use HasRoleTrait;
+}
+```
+
+The account migrator's fifth revision adds a nullable `role` column. A project
+that already stores roles in a column of its own overrides `getRoleField()` to
+return it and leaves `role` unused. An empty or unknown value is no role, and
+grants nothing.
+
+`$user->can($ability)` asks the role only. `Gate::can($ability)` asks for the
+signed-in user, who must also be activated:
+
+```php
+\Tnt\Account\Facade\Gate::can(Ability::OrdersPlace);
+```
+
+A controller guards an action with the `RequiresAbility` trait. It returns the
+signed-in, activated user whose role grants the ability, and otherwise calls the
+project's `denyAbility()` with that user or `null`, so a visitor can be sent to
+sign in and a user without the ability elsewhere:
+
+```php
+class PortalController
+{
+    /** @use RequiresAbility<AccountUser> */
+    use RequiresAbility;
+
+    public static function orders(Request $request): void
+    {
+        $staff = static::requireAbility(Ability::OrdersPlace);
+    }
+
+    protected static function denyAbility(
+        ?UserInterface $user,
+        AbilityInterface $ability
+    ): never {
+        Response::redirect($user === null ? 'login/' : '/', 302);
+        exit();
+    }
+}
+```
+
+Templates ask the same question through `Tnt\Account\Twig\AccountExtension`,
+which a project adds to each Twig environment it builds
+(`$twig->addExtension(new AccountExtension())`). `can()` takes an ability or its
+value; a value that matches none of the user's abilities, a typo included, is
+false:
+
+```twig
+{% if can('orders.place') %}…{% endif %}
+```
 
 ##### Two factor authentication
 
@@ -96,7 +185,25 @@ A user gets the second step when all of these hold:
 
 1. `two_factor.enabled` is true;
 2. the user model implements `Tnt\Account\Contracts\User\TwoFactorInterface` (the package `Model\User` does, so models that extend it do too);
-3. that user's `two_factor_disabled` column is 0.
+3. that user's `two_factor_disabled` column is 0;
+4. the user's role, when its enum implements `Tnt\Account\Contracts\Authorization\TwoFactorRoleInterface`, returns true from `requiresTwoFactor()`.
+
+The fourth rule only switches the second step off: a user without a role, or with a role enum that does not implement the interface, keeps the first three. To spare customers the code while staff get it:
+
+```php
+enum Role: string implements TwoFactorRoleInterface
+{
+    case Customer = 'customer';
+    case Admin = 'admin';
+
+    // abilities() as usual
+
+    public function requiresTwoFactor(): bool
+    {
+        return $this !== self::Customer;
+    }
+}
+```
 
 A custom model opts in with the interface and the trait. `TwoFactorInterface` is not part of `UserInterface`, so a model without it keeps working and never gets the second step:
 
