@@ -10,6 +10,7 @@ use Tnt\Account\Facade\Gate;
 use Tnt\Account\Tests\Fakes\FakeAbility;
 use Tnt\Account\Tests\Fakes\FakeDenied;
 use Tnt\Account\Tests\Fakes\FakeGuard;
+use Tnt\Account\Tests\Fakes\FakePlainRole;
 use Tnt\Account\Tests\Fakes\FakeRole;
 use Tnt\Account\Tests\Fakes\FakeRoleUser;
 use Tnt\Account\Tests\Fakes\FakeUser;
@@ -192,6 +193,15 @@ class RolesTest extends TestCase
         $this->assertTrue(
             $this->twoFactor(true)->isRequiredFor($this->signIn(null))
         );
+    }
+
+    public function test_a_role_enum_without_the_interface_keeps_two_factor(): void
+    {
+        $this->setAccountsConfig(['roles' => FakePlainRole::class]);
+        $user = new FakeRoleUser(7, 'jane@example.com');
+        $user->setRole(FakePlainRole::Staff);
+
+        $this->assertTrue($this->twoFactor(true)->isRequiredFor($user));
     }
 
     public function test_a_role_never_turns_two_factor_on(): void
