@@ -125,10 +125,12 @@ class AccountServiceProvider extends ServiceProvider
         );
 
         $app->instance(TwoFactorConfig::class, $twoFactorConfig);
-        $app->set(
-            TwoFactorCodeMailerInterface::class,
-            $twoFactorConfig->getMailer()
-        );
+        // Resolved lazily: a project with two factor off needs no mailer.
+        $app->set(TwoFactorCodeMailerInterface::class, function (
+            ContainerInterface $app
+        ) use ($twoFactorConfig) {
+            return $app->get($twoFactorConfig->getMailer());
+        });
         $app->set(
             ChallengeStorageInterface::class,
             SessionChallengeStorage::class

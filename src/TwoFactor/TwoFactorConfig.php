@@ -2,6 +2,8 @@
 
 namespace Tnt\Account\TwoFactor;
 
+use Tnt\Account\Contracts\TwoFactorCodeMailerInterface;
+
 /**
  * The accounts.two_factor configuration, with defaults.
  */
@@ -33,24 +35,9 @@ final class TwoFactorConfig
     private $rememberDays;
 
     /**
-     * @var string
-     */
-    private $channel;
-
-    /**
-     * @var string
-     */
-    private $mailer;
-
-    /**
      * @var string|null
      */
-    private $template;
-
-    /**
-     * @var string
-     */
-    private $subject;
+    private $mailer;
 
     /**
      * @param bool $enabled Turn two factor authentication on
@@ -58,10 +45,7 @@ final class TwoFactorConfig
      * @param int $maxAttempts Wrong codes before the challenge ends
      * @param int $cooldown Minimum seconds between two code mails for one user
      * @param int $rememberDays Days a remembered device skips the challenge, 0 turns it off
-     * @param string $channel The dry email channel hid for the code mail
-     * @param string $mailer Class implementing TwoFactorCodeMailerInterface
-     * @param string|null $template A dry template (relative to app/templates) for the mail body, null for the package default
-     * @param string $subject Mail subject, {code} is replaced by the code
+     * @param string|null $mailer The project's class implementing TwoFactorCodeMailerInterface, required when enabled
      */
     public function __construct(
         bool $enabled = false,
@@ -69,20 +53,14 @@ final class TwoFactorConfig
         int $maxAttempts = 5,
         int $cooldown = 60,
         int $rememberDays = 30,
-        string $channel = 'account-2fa-code',
-        string $mailer = EmailCodeMailer::class,
-        ?string $template = null,
-        string $subject = 'Your verification code: {code}'
+        ?string $mailer = null
     ) {
         $this->enabled = $enabled;
         $this->codeTtl = max(1, $codeTtl);
         $this->maxAttempts = max(1, $maxAttempts);
         $this->cooldown = max(0, $cooldown);
         $this->rememberDays = max(0, $rememberDays);
-        $this->channel = $channel;
-        $this->mailer = $mailer;
-        $this->template = $template === '' ? null : $template;
-        $this->subject = $subject;
+        $this->mailer = $mailer === '' ? null : $mailer;
     }
 
     /**
@@ -101,10 +79,7 @@ final class TwoFactorConfig
             (int) ($config['max_attempts'] ?? $defaults->maxAttempts),
             (int) ($config['cooldown'] ?? $defaults->cooldown),
             (int) ($config['remember_days'] ?? $defaults->rememberDays),
-            (string) ($config['channel'] ?? $defaults->channel),
-            (string) ($config['mailer'] ?? $defaults->mailer),
-            isset($config['template']) ? (string) $config['template'] : null,
-            (string) ($config['subject'] ?? $defaults->subject)
+            isset($config['mailer']) ? (string) $config['mailer'] : null
         );
     }
 
@@ -157,35 +132,21 @@ final class TwoFactorConfig
     }
 
     /**
+     * The project's code mailer. The package ships none: like password reset
+     * and activation mails, the project sends the code its own way.
+     *
      * @return string
-     */
-    public function getChannel(): string
-    {
-        return $this->channel;
-    }
-
-    /**
-     * @return string
+     * @throws \LogicException When accounts.two_factor.mailer is not set
      */
     public function getMailer(): string
     {
+        if ($this->mailer === null) {
+            throw new \LogicException(
+                'Set accounts.two_factor.mailer to a class implementing ' .
+                    TwoFactorCodeMailerInterface::class
+            );
+        }
+
         return $this->mailer;
-    }
-
-    /**
-     * @return string|null
-     */
-    public function getTemplate(): ?string
-    {
-        return $this->template;
-    }
-
-    /**
-     * @param string $code
-     * @return string
-     */
-    public function getSubject(string $code): string
-    {
-        return strtr($this->subject, ['{code}' => $code]);
     }
 }

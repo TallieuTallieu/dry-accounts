@@ -48,7 +48,7 @@ vendor/bin/pest      # Run the tests
 **Two factor authentication (opt in, off by default):**
 
 - `TwoFactorAuthentication` (behind `Contracts\TwoFactorAuthenticationInterface`, facade `Facade\TwoFactor`): email code challenge, verification, cooldown and remembered devices. It only manages the challenge; `Authentication::attempt()` / `verifyTwoFactor()` log the user in
-- `TwoFactor\*`: `TwoFactorConfig`, `Challenge`, `SessionChallengeStorage`, `AttemptCounter` (atomic attempt limit, the session is not locked), `DeviceRepository`, `DeviceCookie`, `EmailCodeMailer` (mails with `Email::send_now()`)
+- `TwoFactor\*`: `TwoFactorConfig`, `Challenge`, `SessionChallengeStorage`, `AttemptCounter` (atomic attempt limit, the session is not locked), `DeviceRepository`, `DeviceCookie`. The package ships no code mailer: the project implements `Contracts\TwoFactorCodeMailerInterface` (throwing `TwoFactorMailException` on failure) and sets it in `accounts.two_factor.mailer`; the provider resolves it lazily
 - `Result\AttemptResult` / `Result\TwoFactorResult`: string constants returned by `attempt()` and `verifyTwoFactor()`
 - `attempt()`, `verifyTwoFactor()`, `resendTwoFactor()`, `isTwoFactorPending()` and `cancelTwoFactor()` live on `Authentication` and the `Auth` facade docblock, not on `AuthenticationInterface` (a new interface method would be a major release)
 - `authenticate()` / `authenticateActivated()` delegate to `attempt()` and fail closed: false while a code is pending
@@ -81,7 +81,7 @@ Custom column names are set by overriding the static `get*Field()` getters. The 
 - `accounts.jwt_secret` - JWT signing secret, minimum 32 bytes
 - `accounts.roles` - The project's role enum (`class-string<RoleInterface>`), required with `HasRoleTrait`
 - `accounts.token_expiry_time` / `accounts.refresh_token_expiry_time` - JWT lifetimes in seconds (defaults: 3600 / 7200)
-- `accounts.two_factor`: two factor authentication, read by `TwoFactorConfig`: `enabled` (false), `code_ttl` (600), `max_attempts` (5), `cooldown` (60), `remember_days` (30, 0 turns remember device off), `channel` (`account-2fa-code`), `mailer` (`TwoFactor\EmailCodeMailer`), `template` (null) and `subject` (`Your verification code: {code}`)
+- `accounts.two_factor`: two factor authentication, read by `TwoFactorConfig`: `enabled` (false), `code_ttl` (600), `max_attempts` (5), `cooldown` (60), `remember_days` (30, 0 turns remember device off) and `mailer` (no default, required when enabled; `getMailer()` throws a `LogicException` without one)
 
 While `accounts.two_factor.enabled` is true, the provider listens to `PasswordChanged` and revokes all remembered devices of that user.
 
