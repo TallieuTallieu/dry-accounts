@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org). New entries are generated from
 commit messages by [dry-ci](https://github.com/TallieuTallieu/dry-ci); past
 entries may be edited by hand.
 
+## 5.3.0 - 2026-12-15
+
+### Features
+
+- **accounts:** The project supplies the login code mailer
+
 ## 5.2.0 - 2026-12-15
 
 ### Features
