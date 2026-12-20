@@ -4,7 +4,7 @@
   "type": "library",
   "require": {
     "php": "^8.4",
-    "tallieutallieu/dry": "^4.19.9",
+    "tallieutallieu/dry": "^4.19.9 || ^5.1",
     "tallieutallieu/oak": "^4.3.0",
     "tallieutallieu/dry-dbi": "^3.13.3",
     "tallieutallieu/dry-external-api": "^4.0.0",
