@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org). New entries are generated from
 commit messages by [dry-ci](https://github.com/TallieuTallieu/dry-ci); past
 entries may be edited by hand.
 
+## 5.3.2 - 2026-12-21
+
+### Fixes
+
+- **accounts:** Build the two factor service without a mailer while two factor is off
+
 ## 5.3.0 - 2026-12-15
 
 ### Features
