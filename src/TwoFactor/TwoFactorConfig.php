@@ -132,6 +132,14 @@ final class TwoFactorConfig
     }
 
     /**
+     * @return bool Whether accounts.two_factor.mailer is set
+     */
+    public function hasMailer(): bool
+    {
+        return $this->mailer !== null;
+    }
+
+    /**
      * The project's code mailer. The package ships none: like password reset
      * and activation mails, the project sends the code its own way.
      *
