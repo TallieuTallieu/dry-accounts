@@ -3,11 +3,23 @@
 namespace Tnt\Account\Tests;
 
 use Tnt\Account\AccountServiceProvider;
+use Tnt\Account\Contracts\TwoFactorAuthenticationInterface;
 use Tnt\Account\Contracts\TwoFactorCodeMailerInterface;
+use Tnt\Account\Contracts\TwoFactor\AttemptCounterInterface;
+use Tnt\Account\Contracts\TwoFactor\ChallengeStorageInterface;
+use Tnt\Account\Contracts\TwoFactor\DeviceCookieInterface;
+use Tnt\Account\Contracts\TwoFactor\DeviceRepositoryInterface;
+use Tnt\Account\Contracts\UserRepositoryInterface;
+use Tnt\Account\Tests\Fakes\FakeDeviceCookie;
 use Tnt\Account\Tests\Fakes\FakeUser;
+use Tnt\Account\Tests\Fakes\FakeUserRepository;
+use Tnt\Account\Tests\Fakes\InMemoryAttemptCounter;
+use Tnt\Account\Tests\Fakes\InMemoryChallengeStorage;
+use Tnt\Account\Tests\Fakes\InMemoryDeviceRepository;
 use Tnt\Account\Tests\Fakes\RecordingMailer;
 use Tnt\Account\TwoFactor\Challenge;
 use Tnt\Account\TwoFactor\TwoFactorConfig;
+use Tnt\Account\TwoFactor\UnconfiguredCodeMailer;
 
 class TwoFactorSupportTest extends TestCase
 {
@@ -96,6 +108,59 @@ class TwoFactorSupportTest extends TestCase
         $this->assertFalse(
             $this->container->get(TwoFactorConfig::class)->isEnabled()
         );
+    }
+
+    public function test_the_two_factor_service_builds_without_a_mailer_while_two_factor_is_off(): void
+    {
+        $this->setAccountsConfig(['two_factor' => ['enabled' => false]]);
+
+        (new AccountServiceProvider())->register($this->container);
+
+        // Only the mailer is under test: the stores and the user repository the service also takes
+        // are swapped for the in-memory fakes, which need no database.
+        $this->container->set(
+            ChallengeStorageInterface::class,
+            InMemoryChallengeStorage::class
+        );
+        $this->container->set(
+            DeviceRepositoryInterface::class,
+            InMemoryDeviceRepository::class
+        );
+        $this->container->set(
+            AttemptCounterInterface::class,
+            InMemoryAttemptCounter::class
+        );
+        $this->container->set(
+            DeviceCookieInterface::class,
+            FakeDeviceCookie::class
+        );
+        $this->container->set(
+            UserRepositoryInterface::class,
+            FakeUserRepository::class
+        );
+
+        // Authentication and the API take the service on every request, so it
+        // has to be built even when two factor is off and no mailer is set.
+        $twoFactor = $this->container->get(
+            TwoFactorAuthenticationInterface::class
+        );
+
+        $this->assertFalse($twoFactor->isEnabled());
+        $this->assertInstanceOf(
+            UnconfiguredCodeMailer::class,
+            $this->container->get(TwoFactorCodeMailerInterface::class)
+        );
+    }
+
+    public function test_the_stand_in_mailer_refuses_to_send(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'Set accounts.two_factor.mailer to a class implementing ' .
+                TwoFactorCodeMailerInterface::class
+        );
+
+        (new UnconfiguredCodeMailer())->send(new FakeUser(), '123456');
     }
 
     public function test_the_provider_resolves_the_project_mailer(): void

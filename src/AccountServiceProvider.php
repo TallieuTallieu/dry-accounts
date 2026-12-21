@@ -32,6 +32,7 @@ use Tnt\Account\TwoFactor\AttemptCounter;
 use Tnt\Account\TwoFactor\DeviceRepository;
 use Tnt\Account\TwoFactor\SessionChallengeStorage;
 use Tnt\Account\TwoFactor\TwoFactorConfig;
+use Tnt\Account\TwoFactor\UnconfiguredCodeMailer;
 use Tnt\ExternalApi\Facade\Api;
 
 class AccountServiceProvider extends ServiceProvider
@@ -125,10 +126,19 @@ class AccountServiceProvider extends ServiceProvider
         );
 
         $app->instance(TwoFactorConfig::class, $twoFactorConfig);
-        // Resolved lazily: a project with two factor off needs no mailer.
+        // A project with two factor off needs no mailer. The two factor
+        // service is still built on every request, so it gets a stand-in that
+        // is never asked to send.
         $app->set(TwoFactorCodeMailerInterface::class, function (
             ContainerInterface $app
         ) use ($twoFactorConfig) {
+            if (
+                !$twoFactorConfig->isEnabled() &&
+                !$twoFactorConfig->hasMailer()
+            ) {
+                return new UnconfiguredCodeMailer();
+            }
+
             return $app->get($twoFactorConfig->getMailer());
         });
         $app->set(
