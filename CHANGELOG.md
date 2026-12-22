@@ -5,6 +5,12 @@ follow [Semantic Versioning](https://semver.org). New entries are generated from
 commit messages by [dry-ci](https://github.com/TallieuTallieu/dry-ci); past
 entries may be edited by hand.
 
+## 5.3.3 - 2026-12-22
+
+### Fixes
+
+- **deps:** Accept dry 6
+
 ## 5.3.2 - 2026-12-21
 
 ### Fixes
